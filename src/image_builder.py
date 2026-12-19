@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 
 import requests
+from fontTools.ttLib import TTFont as _TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 import config
@@ -21,7 +22,24 @@ def _font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONT_PATH), size)
 
 
+_FONT_CMAP = None
+
+
+def _supported_chars(text: str) -> str:
+    """폰트에 없는 글리프(이모지/픽토그램 등)는 네모 박스로 깨지므로 제거.
+
+    Noto Sans KR은 화살표(→)나 별표(★) 같은 기호는 포함하지만, 사람 모양
+    이모지(👉, 🏕 등)는 포함하지 않는다. Claude가 생성한 텍스트에 이런 이모지가
+    섞여 있어도 안전하게 걸러내도록, 실제 폰트의 글리프 목록을 기준으로 필터링한다.
+    """
+    global _FONT_CMAP
+    if _FONT_CMAP is None:
+        _FONT_CMAP = _TTFont(str(FONT_PATH)).getBestCmap()
+    return "".join(ch for ch in text if ch in ("\n",) or ord(ch) in _FONT_CMAP or ch == " ")
+
+
 def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_width: int) -> list:
+    text = _supported_chars(text)
     words = text.split(" ")
     lines, current = [], ""
     for word in words:
@@ -65,6 +83,7 @@ def build_hook_slide(title: str, subtitle: str) -> Image.Image:
     draw.rectangle([(0, 0), (WIDTH, 16)], fill=ACCENT_COLOR)
     y = _draw_multiline(draw, title, _font(72), WIDTH / 2, 480, WIDTH - 160, TEXT_COLOR)
     _draw_multiline(draw, subtitle, _font(38), WIDTH / 2, y + 30, WIDTH - 220, SUB_TEXT_COLOR)
+    _draw_multiline(draw, "→ 스와이프해서 확인하세요", _font(32), WIDTH / 2, HEIGHT - 140, WIDTH - 200, ACCENT_COLOR)
     return img
 
 
@@ -99,7 +118,7 @@ def build_cta_slide(title: str, subtitle: str) -> Image.Image:
     draw.rectangle([(0, HEIGHT - 16), (WIDTH, HEIGHT)], fill=ACCENT_COLOR)
     y = _draw_multiline(draw, title, _font(60), WIDTH / 2, 500, WIDTH - 160, TEXT_COLOR)
     _draw_multiline(draw, subtitle, _font(36), WIDTH / 2, y + 30, WIDTH - 200, SUB_TEXT_COLOR)
-    _draw_multiline(draw, "👆 프로필 링크를 확인하세요", _font(34), WIDTH / 2, HEIGHT - 160, WIDTH - 200, ACCENT_COLOR)
+    _draw_multiline(draw, "★ 프로필 링크를 확인하세요", _font(34), WIDTH / 2, HEIGHT - 160, WIDTH - 200, ACCENT_COLOR)
     return img
 
 
