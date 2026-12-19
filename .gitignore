@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 out/
 .idea/
+state/run_today.json

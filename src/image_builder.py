@@ -122,7 +122,7 @@ def build_slides(content: dict, products: list, out_dir: Path) -> list:
             img = build_product_slide(
                 index=product_idx + 1,
                 total=total_products,
-                name=slide.get("title", product["name"]),
+                name=product["name"],
                 point=slide.get("point", ""),
                 price=product["price"],
                 image_url=product["imageUrl"],

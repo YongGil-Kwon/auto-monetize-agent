@@ -15,36 +15,24 @@ from src import coupang, content_writer, facebook_publish, image_builder, instag
 
 MANIFEST_PATH = config.STATE_DIR / "run_today.json"
 
-MOCK_PRODUCTS = [
-    {
-        "name": "(목업) 초음파 가습기 3L",
-        "price": 29900,
-        "imageUrl": "https://placehold.co/600x600/1c1c1f/f5f5f5?text=Product+1",
-        "productUrl": "https://www.coupang.com/vp/products/0000000001",
-        "affiliateUrl": "https://coupa.ng/mock1",
-    },
-    {
-        "name": "(목업) 미니 가습기 USB",
-        "price": 15900,
-        "imageUrl": "https://placehold.co/600x600/1c1c1f/f5f5f5?text=Product+2",
-        "productUrl": "https://www.coupang.com/vp/products/0000000002",
-        "affiliateUrl": "https://coupa.ng/mock2",
-    },
-    {
-        "name": "(목업) 가습기 필터 세트",
-        "price": 9900,
-        "imageUrl": "https://placehold.co/600x600/1c1c1f/f5f5f5?text=Product+3",
-        "productUrl": "https://www.coupang.com/vp/products/0000000003",
-        "affiliateUrl": "https://coupa.ng/mock3",
-    },
-    {
-        "name": "(목업) 수면용 저소음 가습기",
-        "price": 39900,
-        "imageUrl": "https://placehold.co/600x600/1c1c1f/f5f5f5?text=Product+4",
-        "productUrl": "https://www.coupang.com/vp/products/0000000004",
-        "affiliateUrl": "https://coupa.ng/mock4",
-    },
-]
+MOCK_PRICES = [29900, 15900, 9900, 39900]
+
+
+def build_mock_products(niche: str, count: int) -> list:
+    """COUPANG 키가 없을 때, 선정된 니치에 맞춰 콘텐츠 파이프라인만 테스트할 목업 상품 생성."""
+    products = []
+    for i in range(count):
+        n = i + 1
+        products.append(
+            {
+                "name": f"(목업) {niche} 추천템 {n}",
+                "price": MOCK_PRICES[i % len(MOCK_PRICES)],
+                "imageUrl": f"https://placehold.co/600x600/1c1c1f/f5f5f5.png?text=Mock+{n}",
+                "productUrl": f"https://www.coupang.com/vp/products/000000000{n}",
+                "affiliateUrl": f"https://coupa.ng/mock{n}",
+            }
+        )
+    return products
 
 
 def cmd_prepare(dry_run: bool) -> None:
@@ -55,7 +43,7 @@ def cmd_prepare(dry_run: bool) -> None:
         products = coupang.get_recommended_products(niche, config.PRODUCTS_PER_POST)
     else:
         print("[main] COUPANG 키 없음 → 목업 상품으로 콘텐츠 파이프라인만 테스트합니다.")
-        products = MOCK_PRODUCTS[: config.PRODUCTS_PER_POST]
+        products = build_mock_products(niche, config.PRODUCTS_PER_POST)
 
     if not products:
         raise RuntimeError(f"'{niche}' 키워드로 상품을 찾지 못했습니다.")
