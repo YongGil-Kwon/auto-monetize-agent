@@ -48,14 +48,24 @@ Claude는 계정 생성이나 본인 인증을 대신 할 수 없으므로, 아�
 | GitHub 저장소 (이 프로젝트) | 실행 환경(Actions) + 링크 페이지 호스팅(Pages) | 무료 |
 
 ### Instagram/Facebook 토큰 발급 핵심 단계
-1. Meta for Developers에서 앱 생성 → 제품에 "Instagram" 추가.
+
+개인/소규모 운영이라면 **Meta App Review(심사)는 받을 필요가 없습니다.** 앱을 "개발
+모드"에 둔 채, 본인 계정을 앱의 관리자(Admin)로 추가하면 본인 소유 Instagram/Facebook
+계정에 대해서는 바로 API를 쓸 수 있습니다. 심사는 "다른 사람"의 계정에 앱을 공개
+제공할 때만 필요합니다.
+
+1. [Meta for Developers](https://developers.facebook.com/apps)에서 비즈니스 유형 앱 생성 → 제품에 "Instagram" 추가.
 2. 인스타그램 계정을 "프로페셔널(비즈니스/크리에이터)" 계정으로 전환하고 Facebook 페이지와 연결.
-3. Graph API Explorer 또는 OAuth 플로우로 `instagram_basic`,
-   `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` 권한의
-   단기 토큰을 발급.
-4. 단기 토큰을 장기 토큰(60일)으로 교환: `GET /oauth/access_token?grant_type=fb_exchange_token&client_id=...&client_secret=...&fb_exchange_token=...`
-5. 장기 토큰은 60일마다 재발급이 필요합니다. GitHub Actions에 재발급 알림용 보조
-   워크플로우를 추가하는 것을 권장합니다(이 저장소에는 미포함, 추후 보강 지점).
+3. [Graph API Explorer](https://developers.facebook.com/tools/explorer/)에서 내 앱을
+   선택하고, 권한(`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`,
+   `instagram_basic`, `instagram_content_publish`)을 추가해 단기(1시간) 사용자 토큰을 발급.
+4. `python3 scripts/get_meta_tokens.py` 실행 → App ID/Secret과 위에서 발급한 단기
+   토큰을 입력하면, **만료되지 않는** 페이지 액세스 토큰과 `IG_USER_ID`/`FB_PAGE_ID`를
+   한 번에 뽑아줍니다. 출력된 값을 그대로 `.env`에 붙여넣으면 됩니다.
+   (페이지 액세스 토큰은 장기 사용자 토큰으로 발급받으면 만료 기한이 없습니다. 단,
+   비밀번호를 바꾸거나 앱 권한을 해제하면 함께 무효화되니 그 점만 유의하세요.)
+5. `python3 scripts/check_meta_setup.py`로 `.env`에 넣은 값이 실제로 동작하는지
+   (읽기 전용 호출로) 확인.
 
 ### 쿠팡파트너스 핵심 제약
 - **승인 심사**: 가입 직후 바로 활동할 수 있는 게 아니라, 일정 기간 내 활동 실적(혹은 심사)에
@@ -119,8 +129,9 @@ Actions 탭에서 `Run workflow`로 수동 실행해 첫 테스트를 해볼 수
 - **계정 정지 리스크**: 인스타그램/쿠팡파트너스 모두 "전적으로 자동화된, 가치 없는
   반복 콘텐츠"에 제재를 가할 수 있습니다. 주기적으로 사람이 결과물을 검수하고,
   캡션/이미지 품질을 조정하는 것을 권장합니다.
-- **장기 토큰 만료**: Instagram/Facebook 토큰은 60일마다 갱신이 필요합니다. 만료되면
-  워크플로우가 실패하므로, 캘린더 알림을 따로 설정하세요.
+- **토큰 무효화**: `scripts/get_meta_tokens.py`로 받은 페이지 토큰은 만료 기한이
+  없지만, Facebook 비밀번호 변경이나 앱 권한 해제 시 무효화됩니다. 워크플로우가
+  401/190 오류로 실패하면 토큰을 재발급하세요.
 - **트렌드 데이터 신뢰성**: `pytrends`는 비공식 라이브러리라 Google 쪽 변경으로
   깨질 수 있습니다. 실패 시 후보 키워드 중 가장 오래 안 쓴 키워드로 자동 대체(fallback)
   하도록 만들어뒀지만, 더 견고한 신호가 필요하면 네이버 데이터랩(NAVER API HUB,

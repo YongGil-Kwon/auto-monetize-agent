@@ -20,7 +20,7 @@ COUPANG_SUB_ID = os.getenv("COUPANG_SUB_ID", "ig-main")
 
 IG_USER_ID = os.getenv("IG_USER_ID", "")
 IG_ACCESS_TOKEN = os.getenv("IG_ACCESS_TOKEN", "")
-GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v21.0")
+GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v27.0")
 
 FB_PAGE_ID = os.getenv("FB_PAGE_ID", "")
 FB_PAGE_ACCESS_TOKEN = os.getenv("FB_PAGE_ACCESS_TOKEN", "")
