@@ -1,0 +1,14 @@
+[
+  {
+    "name": "상품명을 쿠팡 페이지에 나온 그대로 입력",
+    "price": 29900,
+    "imageUrl": "상품 페이지에서 이미지 우클릭 → '이미지 주소 복사'로 얻은 URL",
+    "affiliateUrl": "쿠팡파트너스 대시보드 '링크 생성'에서 만든 제휴 링크 (link.coupang.com 또는 coupa.ng)"
+  },
+  {
+    "name": "두 번째 상품명",
+    "price": 15900,
+    "imageUrl": "https://...",
+    "affiliateUrl": "https://..."
+  }
+]

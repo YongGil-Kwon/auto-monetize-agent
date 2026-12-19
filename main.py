@@ -1,14 +1,21 @@
 """자동 수익화 파이프라인 오케스트레이터.
 
 사용법:
-  python3 main.py prepare [--dry-run]   # 니치 선정 → 상품/카피/이미지/링크페이지 생성
-  python3 main.py publish [--dry-run]   # prepare가 만든 결과를 인스타/페북에 발행
+  python3 main.py prepare [--dry-run]   # 니치 선정 → 상품/카피/이미지/링크페이지 생성 (쿠팡 Open API 필요)
+  python3 main.py manual --products-file products.json [--niche "니치명"] [--dry-run]
+                                         # 쿠팡 Open API 승인 전, 수동으로 고른 상품으로 콘텐츠만 생성
+  python3 main.py publish [--dry-run]   # prepare/manual이 만든 결과를 인스타/페북에 발행
   python3 main.py run     [--dry-run]   # prepare + publish 한 번에
+
+쿠팡파트너스 Open API 키는 누적 판매금액 15만원을 달성해야 발급 신청이 가능하다.
+그 전까지는 'manual' 명령으로, 대시보드에서 직접 만든 상품 링크를 가지고도
+캡션/카드뉴스 이미지/링크페이지 생성과 인스타/페북 발행까지 동일하게 쓸 수 있다.
 """
 
 import argparse
 import json
 from datetime import date
+from pathlib import Path
 
 import config
 from src import coupang, content_writer, facebook_publish, image_builder, instagram_publish, linkpage, state
@@ -35,18 +42,13 @@ def build_mock_products(niche: str, count: int) -> list:
     return products
 
 
-def cmd_prepare(dry_run: bool) -> None:
-    niche = trend_pick()
-    print(f"[main] 오늘의 니치: {niche}")
+REQUIRED_PRODUCT_FIELDS = ("name", "price", "imageUrl", "affiliateUrl")
 
-    if config.COUPANG_ACCESS_KEY and config.COUPANG_SECRET_KEY:
-        products = coupang.get_recommended_products(niche, config.PRODUCTS_PER_POST)
-    else:
-        print("[main] COUPANG 키 없음 → 목업 상품으로 콘텐츠 파이프라인만 테스트합니다.")
-        products = build_mock_products(niche, config.PRODUCTS_PER_POST)
 
+def _build_and_save(niche: str, products: list, dry_run: bool, mark_used: bool) -> None:
+    """니치+상품 목록으로 캡션/이미지/링크페이지를 만들고 manifest에 저장하는 공통 로직."""
     if not products:
-        raise RuntimeError(f"'{niche}' 키워드로 상품을 찾지 못했습니다.")
+        raise RuntimeError(f"'{niche}'에 대한 상품이 없습니다.")
 
     content = content_writer.generate_content(niche, products)
 
@@ -69,11 +71,55 @@ def cmd_prepare(dry_run: bool) -> None:
     with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    if not dry_run:
+    if not dry_run and mark_used:
         state.mark_niche_used(niche)
 
     print(f"[main] 준비 완료. 이미지 {len(filenames)}장, 링크페이지: {linkpage_path}")
     print(f"[main] 캡션:\n{content['full_caption']}")
+
+
+def cmd_prepare(dry_run: bool) -> None:
+    niche = trend_pick()
+    print(f"[main] 오늘의 니치: {niche}")
+
+    if config.COUPANG_ACCESS_KEY and config.COUPANG_SECRET_KEY:
+        products = coupang.get_recommended_products(niche, config.PRODUCTS_PER_POST)
+    else:
+        print("[main] COUPANG 키 없음 → 목업 상품으로 콘텐츠 파이프라인만 테스트합니다.")
+        products = build_mock_products(niche, config.PRODUCTS_PER_POST)
+
+    _build_and_save(niche, products, dry_run, mark_used=True)
+
+
+def _load_manual_products(products_file: str) -> list:
+    path = Path(products_file)
+    if not path.exists():
+        raise RuntimeError(
+            f"상품 파일을 찾을 수 없습니다: {products_file}\n"
+            "products.json.example을 복사해서 채워넣으세요: cp products.json.example products.json"
+        )
+    with open(path, "r", encoding="utf-8") as f:
+        products = json.load(f)
+
+    if not isinstance(products, list) or not products:
+        raise RuntimeError("상품 파일은 비어있지 않은 JSON 배열이어야 합니다.")
+
+    for i, p in enumerate(products):
+        missing = [field for field in REQUIRED_PRODUCT_FIELDS if field not in p]
+        if missing:
+            raise RuntimeError(f"{i + 1}번째 상품에 필수 필드가 없습니다: {missing}")
+    return products
+
+
+def cmd_manual(dry_run: bool, niche: str, products_file: str) -> None:
+    products = _load_manual_products(products_file)
+    if not niche:
+        niche = input("이 콘텐츠의 니치/주제를 입력하세요 (예: 캠핑의자): ").strip()
+    if not niche:
+        raise RuntimeError("--niche 값이 필요합니다.")
+
+    print(f"[main] 수동 입력 모드. 니치: {niche}, 상품 {len(products)}개")
+    _build_and_save(niche, products, dry_run, mark_used=False)
 
 
 def trend_pick() -> str:
@@ -118,12 +164,23 @@ def cmd_publish(dry_run: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="자동 수익화 파이프라인")
-    parser.add_argument("command", choices=["prepare", "publish", "run"])
+    parser.add_argument("command", choices=["prepare", "manual", "publish", "run"])
     parser.add_argument("--dry-run", action="store_true", help="실제 API 호출/발행 없이 로컬 out/ 폴더에만 생성")
+    parser.add_argument("--niche", default="", help="manual 명령에서 사용할 니치/주제 (미입력시 프롬프트로 물어봄)")
+    parser.add_argument(
+        "--products-file",
+        default="products.json",
+        help="manual 명령에서 읽을 상품 목록 JSON 파일 경로 (기본값: products.json)",
+    )
     args = parser.parse_args()
 
-    if args.command in ("prepare", "run"):
+    if args.command == "prepare":
         cmd_prepare(args.dry_run)
+    elif args.command == "manual":
+        cmd_manual(args.dry_run, args.niche, args.products_file)
+    elif args.command == "run":
+        cmd_prepare(args.dry_run)
+
     if args.command in ("publish", "run"):
         cmd_publish(args.dry_run)
 

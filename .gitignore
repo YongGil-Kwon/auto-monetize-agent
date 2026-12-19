@@ -5,3 +5,4 @@ __pycache__/
 out/
 .idea/
 state/run_today.json
+products.json
