@@ -94,6 +94,22 @@ python3 main.py prepare --dry-run
 
 `out/`(로컬 테스트) 또는 `docs/`(실제 실행) 폴더에 생성된 이미지/캡션을 확인하세요.
 
+### 쿠팡 Open API 승인 전: 수동 입력 모드
+
+쿠팡파트너스 Open API 키는 **누적 판매금액 15만원**을 달성해야 발급 신청이 가능합니다
+(수익이 아니라 판매금액 기준). 그 전까지는 대시보드의 "링크 생성" 메뉴에서 직접 만든
+상품 링크를 가지고도 캡션/이미지/발행 파이프라인을 그대로 쓸 수 있습니다.
+
+```bash
+cp products.json.example products.json
+# products.json을 열어 상품명/가격/이미지 URL/제휴 링크를 직접 채워넣으세요
+python3 main.py manual --niche "캠핑의자" --products-file products.json --dry-run
+```
+
+`--dry-run`을 빼면 `docs/`에 실제 발행용 이미지가 생성되고(`publish`로 이어서 발행 가능),
+`--niche`를 생략하면 실행 중에 물어봅니다. 15만원 달성 후 Open API 키를 발급받으면
+`prepare`/`run` 명령으로 완전 자동화 모드로 전환하면 됩니다.
+
 ## GitHub Actions로 자동화하기
 
 1. 이 저장소를 GitHub에 push.
