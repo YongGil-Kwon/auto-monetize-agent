@@ -1,0 +1,127 @@
+# auto-monetize-agent
+
+수요(트렌드) 데이터를 기반으로 니치를 자동 선정하고, 쿠팡파트너스 제휴 상품을 소개하는
+인스타그램/페이스북 카드뉴스를 매일 자동 생성·발행하는 파이프라인입니다.
+
+인프라 비용은 $0 (GitHub Actions + GitHub Pages 무료 티어)이고, 매달 지출은 거의 전부
+Claude API 호출(캡션/카피 생성)에만 들어가므로 월 $20 예산 안에서 운영하도록 설계했습니다.
+
+## 동작 방식
+
+매일 GitHub Actions cron이 아래 순서로 실행합니다.
+
+1. **니치 선정** (`src/trend_research.py`) — Google Trends(pytrends, 무료/키 불필요)로
+   후보 쇼핑 키워드 목록의 최근 상승폭을 비교해 오늘의 주제를 고릅니다. 최근 14일간
+   사용한 키워드는 자동으로 제외합니다(`state/history.json`).
+2. **상품 탐색 + 제휴 링크 생성** (`src/coupang.py`) — 쿠팡파트너스 Open API로 해당
+   키워드의 상품을 검색하고, 딥링크 API로 추적 가능한 제휴 링크를 만듭니다.
+3. **카피 생성** (`src/content_writer.py`) — Claude API(Haiku)로 카드뉴스 슬라이드 문구,
+   인스타그램 캡션, 해시태그를 생성합니다. 공정거래위원회 가이드라인에 따른 제휴 표기
+   문구("쿠팡 파트너스 활동의 일환으로 일정 수수료를 제공받을 수 있습니다")가 캡션에
+   자동으로 포함됩니다.
+4. **이미지 제작** (`src/image_builder.py`) — Pillow로 1080x1350 카드뉴스 이미지를
+   생성합니다.
+5. **링크 페이지 생성** (`src/linkpage.py`) — 인스타그램은 캡션에 클릭 가능한 링크를
+   넣을 수 없으므로, "오늘의 추천 상품" 랜딩 페이지(`docs/index.html`)를 만들어
+   GitHub Pages로 호스팅하고, 인스타그램 프로필의 bio 링크는 이 페이지 URL 하나로
+   고정합니다(최초 1회 수동 설정, 이후 내용만 매일 자동 갱신).
+6. **발행** (`src/instagram_publish.py`, `src/facebook_publish.py`) — Meta Graph API로
+   인스타그램 캐러셀 게시물을 발행하고, 동일 내용을 페이스북 페이지에도 크로스포스팅합니다.
+
+## 왜 니치를 "경험"이 아니라 "수요"로 고르나
+
+이 파이프라인은 운영자의 전문성이 아니라, 오늘 상승세인 쇼핑 카테고리를 데이터로 찾아
+그 카테고리의 상품을 소개하는 방식입니다. `src/trend_research.py`의
+`CANDIDATE_KEYWORDS` 리스트가 "탐색 가능한 니치 풀"이며, 원하는 카테고리를
+자유롭게 추가/삭제할 수 있습니다.
+
+## 필요한 계정 및 API 키 (사용자가 직접 가입해야 하는 항목)
+
+Claude는 계정 생성이나 본인 인증을 대신 할 수 없으므로, 아래는 전부 직접 진행하셔야 합니다.
+
+| 항목 | 용도 | 비용 |
+|---|---|---|
+| [Anthropic API 키](https://console.anthropic.com/) | 캡션/카피 생성 | 종량제, 월 $20 예산 내 충분히 운용 가능 (아래 비용 추정 참고) |
+| [쿠팡파트너스](https://partners.coupang.com/) 가입 → Open API 키 발급 | 상품 검색 + 제휴 딥링크 생성 | 무료 (가입 시 본인 명의 계좌 연결 필요) |
+| [Meta for Developers](https://developers.facebook.com/) 앱 생성 + Instagram Business 계정 연동 + Facebook 페이지 | 인스타그램/페이스북 자동 발행 | 무료 |
+| [Pexels API 키](https://www.pexels.com/api/) (선택) | 배경 이미지가 필요할 때 보강용 | 무료 |
+| GitHub 저장소 (이 프로젝트) | 실행 환경(Actions) + 링크 페이지 호스팅(Pages) | 무료 |
+
+### Instagram/Facebook 토큰 발급 핵심 단계
+1. Meta for Developers에서 앱 생성 → 제품에 "Instagram" 추가.
+2. 인스타그램 계정을 "프로페셔널(비즈니스/크리에이터)" 계정으로 전환하고 Facebook 페이지와 연결.
+3. Graph API Explorer 또는 OAuth 플로우로 `instagram_basic`,
+   `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` 권한의
+   단기 토큰을 발급.
+4. 단기 토큰을 장기 토큰(60일)으로 교환: `GET /oauth/access_token?grant_type=fb_exchange_token&client_id=...&client_secret=...&fb_exchange_token=...`
+5. 장기 토큰은 60일마다 재발급이 필요합니다. GitHub Actions에 재발급 알림용 보조
+   워크플로우를 추가하는 것을 권장합니다(이 저장소에는 미포함, 추후 보강 지점).
+
+### 쿠팡파트너스 핵심 제약
+- **승인 심사**: 가입 직후 바로 활동할 수 있는 게 아니라, 일정 기간 내 활동 실적(혹은 심사)에
+  따라 계정이 유지/제한될 수 있습니다. 초기에는 소량 테스트로 시작하세요.
+- **표시 의무**: 상품 소개 게시물에는 반드시 유료 제휴 활동임을 밝혀야 합니다
+  (이 파이프라인은 캡션에 자동 삽입합니다. 임의로 제거하지 마세요).
+
+## 로컬 설정
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# .env 파일을 열어 발급받은 키를 채워넣으세요
+```
+
+### 콘텐츠만 먼저 테스트 (발행 없이)
+
+계정 승인을 기다리는 동안에도 콘텐츠 생성 파이프라인은 `ANTHROPIC_API_KEY`만으로
+바로 테스트할 수 있습니다.
+
+```bash
+python3 main.py prepare --dry-run
+```
+
+`out/`(로컬 테스트) 또는 `docs/`(실제 실행) 폴더에 생성된 이미지/캡션을 확인하세요.
+
+## GitHub Actions로 자동화하기
+
+1. 이 저장소를 GitHub에 push.
+2. Settings → Secrets and variables → Actions 에 아래 시크릿 등록:
+   `ANTHROPIC_API_KEY`, `COUPANG_ACCESS_KEY`, `COUPANG_SECRET_KEY`,
+   `COUPANG_SUB_ID`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_PAGE_ID`,
+   `FB_PAGE_ACCESS_TOKEN`, `GITHUB_PAGES_BASE_URL`(예: `https://<username>.github.io/<repo>`),
+   `PEXELS_API_KEY`(선택).
+3. Settings → Pages 에서 Source를 `main` 브랜치 `/docs` 폴더로 설정.
+4. Settings → Actions → General → Workflow permissions을
+   "Read and write permissions"으로 변경 (워크플로우가 결과를 커밋하기 위함).
+5. 인스타그램 프로필 bio 링크를 `GITHUB_PAGES_BASE_URL` 값으로 1회 수동 설정.
+6. `.github/workflows/daily-post.yml`의 cron 시간을 원하는 발행 시각으로 조정
+   (기본값은 UTC 00:00 = KST 09:00).
+
+Actions 탭에서 `Run workflow`로 수동 실행해 첫 테스트를 해볼 수 있습니다.
+
+## 비용 추정 (월 $20 예산 기준)
+
+- GitHub Actions: 하루 1회, 실행 약 2~5분 → 월 150분 내외, public 저장소는 무료,
+  private이어도 무료 한도(2,000분) 내.
+- GitHub Pages: 무료.
+- Claude Haiku: 1회 실행당 입출력 합쳐 수천 토큰 → 하루 1회 기준 월 1~3천 원 수준.
+- Pexels: 무료 티어(시간당 요청 제한 있음, 하루 1회 실행이면 충분).
+- 쿠팡파트너스 Open API: 무료.
+- Meta Graph API: 무료(요청량 많아지면 앱 레벨 Rate Limit 존재).
+
+즉 정상 범위에서는 월 $20는 거의 소진되지 않고, 여유분으로 이미지 생성 API(DALL·E 등)를
+나중에 추가하거나 Claude 모델을 Sonnet으로 격상하는 데 쓸 수 있습니다.
+
+## 알아둘 위험 요소
+
+- **계정 정지 리스크**: 인스타그램/쿠팡파트너스 모두 "전적으로 자동화된, 가치 없는
+  반복 콘텐츠"에 제재를 가할 수 있습니다. 주기적으로 사람이 결과물을 검수하고,
+  캡션/이미지 품질을 조정하는 것을 권장합니다.
+- **장기 토큰 만료**: Instagram/Facebook 토큰은 60일마다 갱신이 필요합니다. 만료되면
+  워크플로우가 실패하므로, 캘린더 알림을 따로 설정하세요.
+- **트렌드 데이터 신뢰성**: `pytrends`는 비공식 라이브러리라 Google 쪽 변경으로
+  깨질 수 있습니다. 실패 시 후보 키워드 중 가장 오래 안 쓴 키워드로 자동 대체(fallback)
+  하도록 만들어뒀지만, 더 견고한 신호가 필요하면 네이버 데이터랩(NAVER API HUB,
+  NCP 계정+결제수단 필요)로 교체하는 것을 고려하세요.
