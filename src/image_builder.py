@@ -84,8 +84,8 @@ def _draw_multiline(draw, text, font, center_x, start_y, max_width, fill, line_g
     return y
 
 
-def _gradient_background(top_color, bottom_color) -> Image.Image:
-    gradient = Image.linear_gradient("L").resize((WIDTH, HEIGHT))
+def _gradient_background(top_color, bottom_color, size=(WIDTH, HEIGHT)) -> Image.Image:
+    gradient = Image.linear_gradient("L").resize(size)
     return ImageOps.colorize(gradient, black=top_color, white=bottom_color).convert("RGB")
 
 

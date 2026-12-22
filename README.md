@@ -110,6 +110,31 @@ python3 main.py manual --niche "캠핑의자" --products-file products.json --dr
 `--niche`를 생략하면 실행 중에 물어봅니다. 15만원 달성 후 Open API 키를 발급받으면
 `prepare`/`run` 명령으로 완전 자동화 모드로 전환하면 됩니다.
 
+### 릴스/쇼츠용 세로 영상 만들기
+
+카드뉴스(이미지 캐러셀) 대신, 같은 상품 데이터로 AI 내레이션 + 배경음악이 들어간
+세로 영상(1080x1920 mp4)을 만들 수 있습니다.
+
+```bash
+python3 main.py video --niche "캠핑의자" --products-file products.json --dry-run
+```
+
+- 장면마다 상품 사진이 천천히 확대되는 모션(켄번즈 효과) + 고정 텍스트 오버레이
+- 내레이션은 [edge-tts](https://github.com/rany2/edge-tts)(무료, API 키 불필요)로
+  한국어 음성 합성. 목소리는 `src/narration.py`의 `DEFAULT_VOICE`에서 변경 가능
+  (`ko-KR-SunHiNeural`=여성, `ko-KR-InJoonNeural`=남성 등).
+- 배경음악은 기본적으로 저작권 문제 없는 합성 앰비언트 패드를 코드로 직접 생성합니다
+  (`src/music.py`). 더 좋은 음질을 원하면 [Pixabay Music](https://pixabay.com/music/)
+  같은 곳에서 받은 무료 음원을 `assets/music/bgm.mp3`로 저장해두면 그걸 자동으로
+  우선 사용합니다.
+- 영상 인코딩에는 ffmpeg가 필요한데, `moviepy`가 의존하는 `imageio-ffmpeg` 패키지가
+  정적 바이너리를 자동으로 함께 설치하므로 **별도로 ffmpeg를 설치할 필요가 없습니다.**
+- 인스타그램 릴스를 API로 자동 발행하면 **인스타그램 자체의 "트렌딩 오디오" 라이브러리는
+  쓸 수 없습니다** (앱에서 사람이 직접 편집할 때만 선택 가능). 자동 생성된 영상은
+  파일 자체에 들어있는 소리(내레이션+배경음악)만 재생됩니다.
+- 생성 시간이 카드뉴스보다 오래 걸립니다 (내레이션 합성 + 영상 인코딩 때문에, 상품
+  2~3개 기준 1~3분 정도).
+
 ## GitHub Actions로 자동화하기
 
 1. 이 저장소를 GitHub에 push.

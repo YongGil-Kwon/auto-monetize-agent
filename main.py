@@ -3,7 +3,9 @@
 사용법:
   python3 main.py prepare [--dry-run]   # 니치 선정 → 상품/카피/이미지/링크페이지 생성 (쿠팡 Open API 필요)
   python3 main.py manual --products-file products.json [--niche "니치명"] [--dry-run]
-                                         # 쿠팡 Open API 승인 전, 수동으로 고른 상품으로 콘텐츠만 생성
+                                         # 쿠팡 Open API 승인 전, 수동으로 고른 상품으로 카드뉴스 콘텐츠 생성
+  python3 main.py video --products-file products.json [--niche "니치명"] [--dry-run]
+                                         # 같은 상품으로 릴스/쇼츠용 세로 영상(mp4) 생성 (TTS 내레이션 + 배경음악)
   python3 main.py publish [--dry-run]   # prepare/manual이 만든 결과를 인스타/페북에 발행
   python3 main.py run     [--dry-run]   # prepare + publish 한 번에
 
@@ -118,8 +120,28 @@ def cmd_manual(dry_run: bool, niche: str, products_file: str) -> None:
     if not niche:
         raise RuntimeError("--niche 값이 필요합니다.")
 
-    print(f"[main] 수동 입력 모드. 니치: {niche}, 상품 {len(products)}개")
+    print(f"[main] 수동 입력 모드. niche: {niche}, 상품 {len(products)}개")
     _build_and_save(niche, products, dry_run, mark_used=False)
+
+
+def cmd_video(dry_run: bool, niche: str, products_file: str) -> None:
+    from src import video_assembler
+
+    products = _load_manual_products(products_file)
+    if not niche:
+        niche = input("이 영상의 니치/주제를 입력하세요 (예: 캠핑의자): ").strip()
+    if not niche:
+        raise RuntimeError("--niche 값이 필요합니다.")
+
+    print(f"[main] 릴스/쇼츠 영상 생성. niche: {niche}, 상품 {len(products)}개")
+    content = content_writer.generate_content(niche, products)
+
+    date_str = date.today().isoformat()
+    out_dir = (config.OUT_DIR if dry_run else config.DOCS_DIR) / "video" / date_str
+    video_path = video_assembler.build_video(content, products, out_dir)
+
+    print(f"[main] 영상 생성 완료: {video_path}")
+    print(f"[main] 캡션:\n{content['full_caption']}")
 
 
 def trend_pick() -> str:
@@ -164,7 +186,7 @@ def cmd_publish(dry_run: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="자동 수익화 파이프라인")
-    parser.add_argument("command", choices=["prepare", "manual", "publish", "run"])
+    parser.add_argument("command", choices=["prepare", "manual", "video", "publish", "run"])
     parser.add_argument("--dry-run", action="store_true", help="실제 API 호출/발행 없이 로컬 out/ 폴더에만 생성")
     parser.add_argument("--niche", default="", help="manual 명령에서 사용할 니치/주제 (미입력시 프롬프트로 물어봄)")
     parser.add_argument(
@@ -178,6 +200,8 @@ def main() -> None:
         cmd_prepare(args.dry_run)
     elif args.command == "manual":
         cmd_manual(args.dry_run, args.niche, args.products_file)
+    elif args.command == "video":
+        cmd_video(args.dry_run, args.niche, args.products_file)
     elif args.command == "run":
         cmd_prepare(args.dry_run)
 

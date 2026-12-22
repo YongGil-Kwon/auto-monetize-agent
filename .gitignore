@@ -6,3 +6,4 @@ out/
 .idea/
 state/run_today.json
 products.json
+assets/music/_generated_ambient.wav
