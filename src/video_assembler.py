@@ -6,6 +6,7 @@
 영상 맨 처음/끝에는 검은 화면에서 페이드 인/아웃을 준다.
 """
 
+import shutil
 from pathlib import Path
 
 from moviepy import (
@@ -228,4 +229,10 @@ def build_video(content: dict, products: list, out_dir: Path, voice: str = narra
         pixel_format="yuv420p",
         logger=None,
     )
+
+    # 중간 산출물(장면별 배경/오버레이/내레이션)은 mp4 조립 후에는 필요 없다.
+    # docs/로 발행되는 경로일 경우 이것까지 커밋되면 저장소가 불필요하게 커지므로
+    # 항상 정리한다.
+    shutil.rmtree(scenes_dir, ignore_errors=True)
+
     return out_path

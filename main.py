@@ -66,6 +66,7 @@ def _build_and_save(niche: str, products: list, dry_run: bool, mark_used: bool) 
         "date": date_str,
         "niche": niche,
         "caption": content["full_caption"],
+        "content_type": "images",
         "image_filenames": filenames,
         "dry_run_origin": dry_run,
     }
@@ -140,6 +141,18 @@ def cmd_video(dry_run: bool, niche: str, products_file: str) -> None:
     out_dir = (config.OUT_DIR if dry_run else config.DOCS_DIR) / "video" / date_str
     video_path = video_assembler.build_video(content, products, out_dir)
 
+    manifest = {
+        "date": date_str,
+        "niche": niche,
+        "caption": content["full_caption"],
+        "content_type": "video",
+        "video_filename": video_path.name,
+        "dry_run_origin": dry_run,
+    }
+    config.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+
     print(f"[main] 영상 생성 완료: {video_path}")
     print(f"[main] 캡션:\n{content['full_caption']}")
 
@@ -165,11 +178,23 @@ def cmd_publish(dry_run: bool) -> None:
     if not config.GITHUB_PAGES_BASE_URL:
         raise RuntimeError("GITHUB_PAGES_BASE_URL이 설정되지 않았습니다 (.env 확인).")
 
+    caption = manifest["caption"]
+    content_type = manifest.get("content_type", "images")
+
+    if content_type == "video":
+        video_url = f"{config.GITHUB_PAGES_BASE_URL}/video/{manifest['date']}/{manifest['video_filename']}"
+        if config.IG_USER_ID and config.IG_ACCESS_TOKEN:
+            media_id = instagram_publish.publish_reel(video_url, caption)
+            print(f"[main] 인스타그램 릴스 발행 완료: {media_id}")
+        else:
+            print("[main] IG 키 없음 → 인스타그램 발행 스킵")
+        # 페이스북 영상 발행은 아직 미구현 (카드뉴스용 photo 엔드포인트와 다른 플로우 필요)
+        return
+
     image_urls = [
         f"{config.GITHUB_PAGES_BASE_URL}/images/{manifest['date']}/{fname}"
         for fname in manifest["image_filenames"]
     ]
-    caption = manifest["caption"]
 
     if config.IG_USER_ID and config.IG_ACCESS_TOKEN:
         media_id = instagram_publish.publish_carousel(image_urls, caption)
