@@ -135,6 +135,13 @@ python3 main.py video --niche "캠핑의자" --products-file products.json --dry
 - 생성 시간이 카드뉴스보다 오래 걸립니다 (내레이션 합성 + 영상 인코딩 때문에, 상품
   2~3개 기준 1~3분 정도).
 
+`--dry-run` 없이 실행하면 `docs/video/<날짜>/reel.mp4`로 저장되고, 이어서
+`python3 main.py publish`로 인스타그램 릴스로 자동 발행할 수 있습니다(Meta
+토큰이 `.env`에 설정돼 있어야 함). 영상은 GitHub Pages에 먼저 올라가 있어야
+Meta 서버가 `video_url`을 가져갈 수 있으므로, GitHub Actions 없이 로컬에서
+`publish`를 실행할 때는 `docs/`를 먼저 커밋·푸시하고 Pages 배포가 끝난 뒤에
+실행하세요.
+
 ## GitHub Actions로 자동화하기
 
 1. 이 저장소를 GitHub에 push.
