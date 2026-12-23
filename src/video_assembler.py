@@ -20,15 +20,20 @@ from src import music, narration, video_scene_builder as vsb
 
 WIDTH, HEIGHT = vsb.WIDTH, vsb.HEIGHT
 ZOOM_AMOUNT = 0.08  # 장면 동안 8% 확대
-MIN_SCENE_DURATION = 2.6
-SCENE_PADDING = 0.6  # 내레이션 길이에 더해줄 여유(시작/끝 숨 고르기)
+MIN_SCENE_DURATION = 2.0
+SCENE_PADDING = 0.35  # 내레이션 길이에 더해줄 여유(시작/끝 숨 고르기). 30초 내외를 맞추기 위해 짧게.
 BGM_VOLUME = 0.14
+NARRATION_RATE = "-10%"  # 기본 속도보다 살짝 느리게 -> 또박또박하고 덜 기계적으로 들림
 
 
 def _scene_narration_text(slide: dict, product: dict | None) -> str:
+    narration = slide.get("narration", "").strip()
+    if narration:
+        return narration
+    # narration 필드가 없을 때를 대비한 안전망 (예전 콘텐츠와의 호환)
     if slide["type"] == "product" and product:
-        return f"{product['name']}. {slide.get('point', '')}"
-    return f"{slide.get('title', '')}. {slide.get('subtitle', '')}"
+        return slide.get("point", "") or product["name"]
+    return slide.get("title", "") or slide.get("subtitle", "")
 
 
 def _build_scene_clip(bg_path: Path, overlay_path: Path, audio_path: Path) -> "CompositeVideoClip":
@@ -86,7 +91,7 @@ def build_video(content: dict, products: list, out_dir: Path, voice: str = narra
 
         narration_text = _scene_narration_text(slide, product)
         audio_path = scenes_dir / f"scene_{i + 1}_narration.mp3"
-        narration.synthesize(narration_text, audio_path, voice=voice)
+        narration.synthesize(narration_text, audio_path, voice=voice, rate=NARRATION_RATE)
 
         clips.append(_build_scene_clip(bg_path, overlay_path, audio_path))
 

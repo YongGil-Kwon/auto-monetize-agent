@@ -7,3 +7,4 @@ out/
 state/run_today.json
 products.json
 assets/music/_generated_ambient.wav
+.DS_Store

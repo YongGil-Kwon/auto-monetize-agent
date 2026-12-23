@@ -12,13 +12,17 @@ import edge_tts
 DEFAULT_VOICE = "ko-KR-SunHiNeural"  # 여성 음성. 남성은 "ko-KR-InJoonNeural"
 
 
-async def _synthesize_async(text: str, voice: str, out_path: Path) -> None:
-    communicate = edge_tts.Communicate(text, voice)
+async def _synthesize_async(text: str, voice: str, rate: str, out_path: Path) -> None:
+    communicate = edge_tts.Communicate(text, voice, rate=rate)
     await communicate.save(str(out_path))
 
 
-def synthesize(text: str, out_path: Path, voice: str = DEFAULT_VOICE) -> Path:
-    """text를 voice로 읽은 mp3를 out_path에 저장하고 경로를 반환."""
+def synthesize(text: str, out_path: Path, voice: str = DEFAULT_VOICE, rate: str = "+0%") -> Path:
+    """text를 voice로 읽은 mp3를 out_path에 저장하고 경로를 반환.
+
+    rate: "-10%"처럼 기본 속도 대비 증감률. 너무 빠르면 기계적으로 들리므로
+    살짝 느리게(-5~-15%) 주면 더 자연스럽다.
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    asyncio.run(_synthesize_async(text, voice, out_path))
+    asyncio.run(_synthesize_async(text, voice, rate, out_path))
     return out_path
