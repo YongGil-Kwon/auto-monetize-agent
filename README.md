@@ -144,16 +144,21 @@ Meta 서버가 `video_url`을 가져갈 수 있으므로, GitHub Actions 없이 
 
 ## GitHub Actions로 자동화하기
 
-1. 이 저장소를 GitHub에 push.
+1. 이 저장소를 GitHub에 push. GitHub Pages는 무료 플랜에서 비공개 저장소를 지원하지
+   않으므로, 저장소를 공개(public)로 둬야 한다(코드에는 비밀키가 없으니 안전함 — 실제
+   키는 전부 GitHub Secrets/로컬 `.env`에만 있음).
 2. Settings → Secrets and variables → Actions 에 아래 시크릿 등록:
    `ANTHROPIC_API_KEY`, `COUPANG_ACCESS_KEY`, `COUPANG_SECRET_KEY`,
-   `COUPANG_SUB_ID`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_PAGE_ID`,
-   `FB_PAGE_ACCESS_TOKEN`, `GITHUB_PAGES_BASE_URL`(예: `https://<username>.github.io/<repo>`),
+   `COUPANG_SUB_ID`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `GRAPH_API_VERSION`,
+   `FB_PAGE_ID`, `FB_PAGE_ACCESS_TOKEN`, `PAGES_BASE_URL`(예:
+   `https://<username>.github.io/<repo>` — GitHub이 `GITHUB_`로 시작하는 시크릿
+   이름을 막아서 `GITHUB_PAGES_BASE_URL`이 아니라 `PAGES_BASE_URL`로 등록해야 함),
    `PEXELS_API_KEY`(선택).
 3. Settings → Pages 에서 Source를 `main` 브랜치 `/docs` 폴더로 설정.
 4. Settings → Actions → General → Workflow permissions을
    "Read and write permissions"으로 변경 (워크플로우가 결과를 커밋하기 위함).
-5. 인스타그램 프로필 bio 링크를 `GITHUB_PAGES_BASE_URL` 값으로 1회 수동 설정.
+5. 인스타그램 프로필 bio 링크를 Pages 주소(`https://<username>.github.io/<repo>`) 값으로
+   1회 수동 설정.
 6. `.github/workflows/daily-post.yml`의 cron 시간을 원하는 발행 시각으로 조정
    (기본값은 UTC 00:00 = KST 09:00).
 
