@@ -93,8 +93,20 @@ def main() -> None:
         print("\n연결된 페이지가 여러 개입니다. 사용할 페이지를 선택하세요:")
         for i, p in enumerate(pages):
             print(f"  [{i}] {p['name']} (id={p['id']})")
-        idx = int(input("번호 선택: ").strip())
-        page = pages[idx]
+        choice = input("번호, 페이지 이름, 또는 페이지 ID 입력: ").strip()
+
+        page = None
+        if choice.isdigit() and int(choice) < len(pages):
+            page = pages[int(choice)]
+        else:
+            for p in pages:
+                if choice == p["id"] or choice.lower() == p["name"].lower():
+                    page = p
+                    break
+
+        if page is None:
+            print(f"'{choice}'와 일치하는 페이지를 찾지 못했습니다. 위 목록의 번호, 이름, id 중 하나를 입력하세요.", file=sys.stderr)
+            sys.exit(1)
 
     page_id = page["id"]
     page_access_token = page["access_token"]  # 장기 사용자 토큰 기반이라 만료되지 않음
