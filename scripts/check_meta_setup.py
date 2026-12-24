@@ -18,12 +18,12 @@ def check_instagram() -> bool:
         print("[IG] IG_USER_ID / IG_ACCESS_TOKEN이 .env에 없습니다. 스킵.")
         return False
     url = f"https://graph.facebook.com/{config.GRAPH_API_VERSION}/{config.IG_USER_ID}"
-    resp = requests.get(url, params={"fields": "username,account_type", "access_token": config.IG_ACCESS_TOKEN}, timeout=15)
+    resp = requests.get(url, params={"fields": "username", "access_token": config.IG_ACCESS_TOKEN}, timeout=15)
     if resp.status_code != 200:
         print(f"[IG] 실패 ({resp.status_code}): {resp.text}")
         return False
     data = resp.json()
-    print(f"[IG] 연결 확인: @{data.get('username')} (account_type={data.get('account_type')})")
+    print(f"[IG] 연결 확인: @{data.get('username')}")
     return True
 
 
