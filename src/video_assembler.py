@@ -23,8 +23,10 @@ from src import music, narration, video_scene_builder as vsb
 
 WIDTH, HEIGHT = vsb.WIDTH, vsb.HEIGHT
 ZOOM_AMOUNT = 0.08  # 장면 동안 8% 확대(또는 축소) — 팬 여백 계산의 기준값이기도 함
-MIN_SCENE_DURATION = 2.0
-SCENE_PADDING = 0.35  # 내레이션 길이에 더해줄 여유(시작/끝 숨 고르기). 30초 내외를 맞추기 위해 짧게.
+MIN_SCENE_DURATION = 3.2  # 편집자 검수 피드백: 12초짜리 초안이 "읽기 전에 넘어간다"는
+                          # 지적이 있어, 장면당 최소 노출 시간을 2.0 -> 3.2초로 늘림.
+SCENE_PADDING = 0.6  # 내레이션 길이에 더해줄 여유(시작/끝 숨 고르기). 0.35 -> 0.6초로 늘려
+                     # 텍스트를 읽을 시간을 좀 더 확보.
 BGM_VOLUME = 0.14
 
 # edge-tts의 rate는 해당 음성의 "기본 속도" 대비 증감률(%)이다. 기존 "-10%"는
@@ -32,7 +34,8 @@ BGM_VOLUME = 0.14
 # 체감상 +5%~+12% 구간이 "빠릿하지만 아직 자연스러운" 느낌이고, +15%를 넘어가면
 # 기계적으로 들리기 시작한다. 더 빠르게/느리게 튜닝하고 싶으면 이 값만 바꾸면 된다.
 # (실제 mp3를 몇 개 렌더링해서 귀로 확인하고 미세조정하는 것을 권장)
-NARRATION_RATE = "+8%"
+# 품질 개선 2차: +8% -> +4%로 살짝 늦춰 발음이 더 또렷하게 들리도록 조정.
+NARRATION_RATE = "+4%"
 
 # 장면 전환 시 겹치는 시간(초). SCENE_PADDING보다 짧아야 한다 — 각 장면은
 # 내레이션이 끝난 뒤 SCENE_PADDING만큼 "무음 꼬리"를 가지고 있어서, 전환 겹침이
