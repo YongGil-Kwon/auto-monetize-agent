@@ -47,7 +47,7 @@ def build_mock_products(niche: str, count: int) -> list:
 REQUIRED_PRODUCT_FIELDS = ("name", "price", "imageUrl", "affiliateUrl")
 
 
-def _build_and_save(niche: str, products: list, dry_run: bool, mark_used: bool) -> None:
+def _build_and_save(niche: str, products: list, dry_run: bool, mark_used: bool, is_mock: bool = False) -> None:
     """니치+상품 목록으로 캡션/이미지/링크페이지를 만들고 manifest에 저장하는 공통 로직."""
     if not products:
         raise RuntimeError(f"'{niche}'에 대한 상품이 없습니다.")
@@ -69,6 +69,7 @@ def _build_and_save(niche: str, products: list, dry_run: bool, mark_used: bool) 
         "content_type": "images",
         "image_filenames": filenames,
         "dry_run_origin": dry_run,
+        "is_mock": is_mock,
     }
     config.STATE_DIR.mkdir(parents=True, exist_ok=True)
     with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
@@ -85,13 +86,15 @@ def cmd_prepare(dry_run: bool) -> None:
     niche = trend_pick()
     print(f"[main] 오늘의 니치: {niche}")
 
-    if config.COUPANG_ACCESS_KEY and config.COUPANG_SECRET_KEY:
-        products = coupang.get_recommended_products(niche, config.PRODUCTS_PER_POST)
-    else:
+    is_mock = not (config.COUPANG_ACCESS_KEY and config.COUPANG_SECRET_KEY)
+    if is_mock:
         print("[main] COUPANG 키 없음 → 목업 상품으로 콘텐츠 파이프라인만 테스트합니다.")
+        print("[main] (목업 콘텐츠는 publish 단계에서 자동으로 발행이 차단됩니다.)")
         products = build_mock_products(niche, config.PRODUCTS_PER_POST)
+    else:
+        products = coupang.get_recommended_products(niche, config.PRODUCTS_PER_POST)
 
-    _build_and_save(niche, products, dry_run, mark_used=True)
+    _build_and_save(niche, products, dry_run, mark_used=True, is_mock=is_mock)
 
 
 def _load_manual_products(products_file: str) -> list:
@@ -174,6 +177,14 @@ def cmd_publish(dry_run: bool) -> None:
         print("[main] --dry-run: 실제 발행 없이 아래 내용만 출력합니다.")
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
         return
+
+    if manifest.get("is_mock"):
+        # 2026-12-25 실제 사고: 쿠팡 API 키 없이 cron이 돌면서 목업 상품이 실제
+        # 인스타그램 계정에 발행된 적이 있음. 목업 콘텐츠는 절대 실제 발행하지 않음.
+        raise RuntimeError(
+            "이 콘텐츠는 목업(테스트용) 상품으로 만들어졌습니다 — 실제 발행을 차단합니다.\n"
+            "쿠팡 Open API 키를 설정하거나, 'manual'/'video' 명령으로 실제 상품 데이터를 넣어 다시 준비하세요."
+        )
 
     if not config.GITHUB_PAGES_BASE_URL:
         raise RuntimeError("GITHUB_PAGES_BASE_URL이 설정되지 않았습니다 (.env 확인).")

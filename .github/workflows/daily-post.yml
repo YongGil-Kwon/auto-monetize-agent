@@ -1,9 +1,12 @@
 name: Daily auto-monetize post
 
 on:
-  schedule:
-    # UTC 00:00 = KST 09:00
-    - cron: "0 0 * * *"
+  # 쿠팡 Open API 승인 전까지는 cron을 꺼둔다 — COUPANG 키가 없으면 main.py prepare가
+  # 목업 상품으로 폴백하는데, 이 cron이 켜져 있으면 그 목업 콘텐츠가 실제 계정에
+  # 자동 게시된다(실제로 2026-12-25 새벽에 이 문제로 "요가매트" 목업 게시물이
+  # 올라간 적 있음). 쿠팡 API 승인 후에만 schedule 블록의 주석을 해제할 것.
+  # schedule:
+  #   - cron: "0 0 * * *"  # UTC 00:00 = KST 09:00
   workflow_dispatch: {}
 
 permissions:
